@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { Row } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
+import { imageToDataUrl } from '../../shared/image-utils';
 import { Resource } from './resources';
 
 @Component({
@@ -31,7 +32,10 @@ import { Resource } from './resources';
             <tr>
               @for (c of res().columns; track c) {
                 <td [class.msg]="c === 'message'">
-                  @if (c === 'stack') { @for (t of tags(r, c); track t) { <span class="tag">{{ t }}</span> } }
+                  @if (c === 'photo') {
+                    @if (r[c]) { <img class="avatar" [src]="r[c]" alt=""> } @else { <span class="avatar empty"><app-icon name="user" /></span> }
+                  }
+                  @else if (c === 'stack') { @for (t of tags(r, c); track t) { <span class="tag">{{ t }}</span> } }
                   @else { {{ cell(r, c) }} }
                 </td>
               }
@@ -62,14 +66,31 @@ import { Resource } from './resources';
         </header>
 
         @for (f of res().fields; track f.key) {
-          <label>
-            <span>{{ f.label }} @if (f.hint) { <small>({{ f.hint }})</small> }</span>
-            @switch (f.type) {
-              @case ('textarea') { <textarea [name]="f.key" rows="5" [(ngModel)]="form[f.key]" [disabled]="saving()"></textarea> }
-              @case ('number') { <input [name]="f.key" type="number" [(ngModel)]="form[f.key]" [disabled]="saving()"> }
-              @default { <input [name]="f.key" type="text" [(ngModel)]="form[f.key]" [disabled]="saving()"> }
-            }
-          </label>
+          @if (f.type === 'image') {
+            <div class="field">
+              <span class="field-label">{{ f.label }} @if (f.hint) { <small>({{ f.hint }})</small> }</span>
+              <div class="uploader">
+                @if (preview()[f.key]) { <img class="avatar xl" [src]="preview()[f.key]" alt="Preview"> }
+                @else { <span class="avatar xl empty"><app-icon name="user" /></span> }
+                <div class="uploader-actions">
+                  <label class="btn ghost sm" style="cursor:pointer">
+                    <app-icon name="plus" />{{ preview()[f.key] ? 'Change photo' : 'Upload photo' }}
+                    <input type="file" accept="image/*" hidden (change)="pickImage(f.key, $event)" [disabled]="saving()">
+                  </label>
+                  @if (preview()[f.key]) { <button type="button" class="btn ghost sm" (click)="clearImage(f.key)"><app-icon name="trash" />Remove</button> }
+                </div>
+              </div>
+            </div>
+          } @else {
+            <label>
+              <span>{{ f.label }} @if (f.hint) { <small>({{ f.hint }})</small> }</span>
+              @switch (f.type) {
+                @case ('textarea') { <textarea [name]="f.key" rows="5" [(ngModel)]="form[f.key]" [disabled]="saving()"></textarea> }
+                @case ('number') { <input [name]="f.key" type="number" [(ngModel)]="form[f.key]" [disabled]="saving()"> }
+                @default { <input [name]="f.key" type="text" [(ngModel)]="form[f.key]" [disabled]="saving()"> }
+              }
+            </label>
+          }
         }
 
         <div class="cta">
@@ -92,6 +113,7 @@ export class ResourcePageComponent {
   private timer?: ReturnType<typeof setTimeout>;
 
   form: Row = { id: 0 };
+  preview = signal<Record<string, string>>({});
 
   constructor() {
     this.route.data.subscribe(data => {
@@ -111,11 +133,28 @@ export class ResourcePageComponent {
     });
   }
 
-  add(): void { this.form = { id: 0 }; this.editing.set(null); this.open.set(true); }
+  add(): void { this.form = { id: 0 }; this.editing.set(null); this.syncPreview(); this.open.set(true); }
 
-  reset(): void { this.form = { id: 0 }; this.editing.set(null); this.open.set(false); }
+  reset(): void { this.form = { id: 0 }; this.editing.set(null); this.syncPreview(); this.open.set(false); }
 
-  edit(row: Row): void { this.form = { ...row }; this.editing.set(row); this.open.set(true); }
+  edit(row: Row): void { this.form = { ...row }; this.editing.set(row); this.syncPreview(); this.open.set(true); }
+
+  private syncPreview(): void {
+    const p: Record<string, string> = {};
+    for (const f of this.res().fields) if (f.type === 'image') p[f.key] = this.form[f.key] ?? '';
+    this.preview.set(p);
+  }
+
+  async pickImage(key: string, ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try { this.form[key] = await imageToDataUrl(file); this.syncPreview(); }
+    catch (e) { this.toast((e as Error).message || 'Could not read that image.', true); }
+  }
+
+  clearImage(key: string): void { this.form[key] = ''; this.syncPreview(); }
 
   save(): void {
     if (this.saving()) return;

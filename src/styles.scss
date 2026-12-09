@@ -340,3 +340,19 @@ td.msg { white-space: normal; min-width: 240px; }
   .side nav a { white-space: nowrap; } .side nav a.on::before { display: none; }
   .side .foot { grid-auto-flow: column; margin-left: auto; } .side .foot .btn span { display: none; }
 }
+
+/* =====================================================================
+   Profile photo
+   ===================================================================== */
+.mono { overflow: hidden; } .mono img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.seal .core { overflow: hidden; } .seal .core img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.seal.has-photo { width: 9.4rem; height: 9.4rem; }
+.seal.has-photo .core { width: 7rem; height: 7rem; box-shadow: 0 0 46px -4px color-mix(in srgb, var(--em) 70%, transparent), 0 0 0 4px rgba(255,255,255,.18); }
+
+.avatar { width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; border: 2px solid color-mix(in srgb, var(--em) 55%, transparent); background: var(--surface-hi); }
+.avatar.empty { color: var(--muted); border-style: dashed; }
+.avatar.xl { width: 6.5rem; height: 6.5rem; font-size: 2rem; box-shadow: var(--glow); }
+.field { display: grid; gap: .5rem; }
+.field-label { font-size: .8rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.uploader { display: flex; align-items: center; gap: 1.2rem; padding: 1rem; border: 1px dashed var(--line-hi); border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); }
+.uploader-actions { display: flex; flex-wrap: wrap; gap: .6rem; }

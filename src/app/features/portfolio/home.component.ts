@@ -11,7 +11,7 @@ import { IconComponent } from '../../shared/icon.component';
   <header class="nav">
     <div class="wrap nav-in">
       <a class="brand" href="#about" (click)="menu.set(false)">
-        <span class="mono">{{ initials() }}</span>
+        <span class="mono">@if (photo()) { <img [src]="photo()" alt=""> } @else { {{ initials() }} }</span>
         <span>{{ firstName() }}<span class="gradient-text">.</span></span>
       </a>
       <nav class="nav-links" [class.open]="menu()" (click)="menu.set(false)">
@@ -59,13 +59,13 @@ import { IconComponent } from '../../shared/icon.component';
       <aside class="card cert rise" style="--d:.2s" aria-label="Profile summary">
         <div class="cert-in">
           <div class="kicker">Professional Portfolio</div>
-          <div class="seal">
+          <div class="seal" [class.has-photo]="!!photo()">
             <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
               <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19e3a6"/><stop offset="1" stop-color="#f6cf6b"/></linearGradient></defs>
               <circle cx="50" cy="50" r="47" fill="none" stroke="url(#sg)" stroke-width="2" stroke-dasharray="2 4.2"/>
               <circle cx="50" cy="50" r="41" fill="none" stroke="url(#sg)" stroke-width="1" opacity=".6"/>
             </svg>
-            <div class="core">{{ initials() }}</div>
+            <div class="core">@if (photo()) { <img [src]="photo()" [alt]="d.profile?.name ?? 'Profile photo'"> } @else { {{ initials() }} }</div>
           </div>
           <h3 class="serif">{{ d.profile?.name }}</h3>
           <p class="sub">{{ d.profile?.title }}</p>
@@ -172,6 +172,7 @@ export class HomeComponent {
   msg = { name: '', email: '', message: '' };
 
   firstName = computed(() => this.data()?.profile?.name?.split(' ')?.[0] ?? 'Portfolio');
+  photo = computed(() => this.data()?.profile?.photo ?? '');
   initials = computed(() => {
     const n = (this.data()?.profile?.name ?? 'P').split(/\s+/).filter(Boolean);
     return ((n[0]?.[0] ?? 'P') + (n.length > 1 ? n[n.length - 1][0] : '')).toUpperCase();
