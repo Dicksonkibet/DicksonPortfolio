@@ -1,3 +1,4 @@
+
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
@@ -21,7 +22,8 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-              "index": "src/index.html",
+            "outputPath": "dist/portfolio-web",
+            "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
