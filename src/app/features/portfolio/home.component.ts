@@ -1,72 +1,191 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { Portfolio } from '../../core/models';
+import { ThemeService } from '../../core/theme.service';
+import { IconComponent } from '../../shared/icon.component';
 
 @Component({
-  selector: 'app-home', standalone: true, imports: [FormsModule],
+  selector: 'app-home', standalone: true, imports: [FormsModule, IconComponent],
   template: `
-  <header class="nav"><strong>{{ data()?.profile?.name?.split(' ')?.[0] ?? 'Portfolio' }}<span>.</span></strong>
-    <nav><a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#contact">Contact</a>
-    <button (click)="toggle()" aria-label="Toggle theme">{{ dark() ? '☀' : '☾' }}</button></nav></header>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#about" (click)="menu.set(false)">
+        <span class="mono">{{ initials() }}</span>
+        <span>{{ firstName() }}<span class="gradient-text">.</span></span>
+      </a>
+      <nav class="nav-links" [class.open]="menu()" (click)="menu.set(false)">
+        <a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a>
+        <a href="#skills">Skills</a><a href="#contact">Contact</a>
+        <a class="btn sm" href="#contact">Hire me</a>
+      </nav>
+      <div style="display:flex;gap:.5rem">
+        <button class="icon-btn" (click)="theme.toggle()" aria-label="Toggle theme"><app-icon [name]="theme.dark() ? 'sun' : 'moon'" /></button>
+        <button class="icon-btn menu-btn" (click)="menu.set(!menu())" aria-label="Menu"><app-icon [name]="menu() ? 'x' : 'menu'" /></button>
+      </div>
+    </div>
+  </header>
 
-  @if (error()) { <p class="wrap err">Couldn't reach the API. Start it with <code>dotnet run --project Portfolio.Api</code>.</p> }
+  @if (error()) {
+    <div class="wrap notice card">
+      <h3>Couldn't reach the API</h3>
+      <p class="muted">Start it with <code>dotnet run --project Portfolio.Api</code> and refresh.</p>
+    </div>
+  } @else if (!data()) {
+    <main class="wrap" style="padding-top:5rem">
+      <div class="skeleton" style="height:2rem;width:12rem"></div>
+      <div class="skeleton" style="height:5rem;width:70%;margin:1.2rem 0"></div>
+      <div class="skeleton" style="height:8rem;width:55%"></div>
+    </main>
+  }
+
   @if (data(); as d) {
   <main class="wrap">
+    <!-- HERO -->
     <section class="hero" id="about">
-      <p class="tag">{{ d.profile?.location }}</p>
-      <h1>{{ d.profile?.name }}</h1>
-      <h2>{{ d.profile?.title }}</h2>
-      <p class="lead">{{ d.profile?.summary }}</p>
-      <div class="cta"><a class="btn" href="#contact">Get in touch</a><a class="btn ghost" [href]="d.profile?.linkedIn" target="_blank" rel="noopener">LinkedIn</a></div>
+      <div>
+        <span class="pill rise"><span class="dot"></span>{{ d.profile?.location || 'Available for opportunities' }}</span>
+        <h1 class="serif rise" style="--d:.08s"><span class="gradient-text">{{ d.profile?.name }}</span></h1>
+        <p class="role rise" style="--d:.16s">{{ d.profile?.title }}</p>
+        <p class="lead rise" style="--d:.24s">{{ d.profile?.summary }}</p>
+        <div class="cta rise" style="--d:.32s">
+          <a class="btn" href="#contact">Get in touch <app-icon name="arrow" /></a>
+          <a class="btn ghost" href="#projects">View my work</a>
+          @if (d.profile?.gitHub) { <a class="icon-btn" [href]="d.profile?.gitHub" target="_blank" rel="noopener" aria-label="GitHub"><app-icon name="github" /></a> }
+          @if (d.profile?.linkedIn) { <a class="icon-btn" [href]="d.profile?.linkedIn" target="_blank" rel="noopener" aria-label="LinkedIn"><app-icon name="linkedin" /></a> }
+        </div>
+      </div>
+
+      <aside class="card cert rise" style="--d:.2s" aria-label="Profile summary">
+        <div class="cert-in">
+          <div class="kicker">Professional Portfolio</div>
+          <div class="seal">
+            <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+              <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19e3a6"/><stop offset="1" stop-color="#f6cf6b"/></linearGradient></defs>
+              <circle cx="50" cy="50" r="47" fill="none" stroke="url(#sg)" stroke-width="2" stroke-dasharray="2 4.2"/>
+              <circle cx="50" cy="50" r="41" fill="none" stroke="url(#sg)" stroke-width="1" opacity=".6"/>
+            </svg>
+            <div class="core">{{ initials() }}</div>
+          </div>
+          <h3 class="serif">{{ d.profile?.name }}</h3>
+          <p class="sub">{{ d.profile?.title }}</p>
+          <span class="verified"><app-icon name="shield" /> Verified profile</span>
+          <div class="stats">
+            <div><b>{{ d.projects.length }}</b><span>Projects</span></div>
+            <div><b>{{ d.experience.length }}</b><span>Roles</span></div>
+            <div><b>{{ skillCount() }}</b><span>Skills</span></div>
+          </div>
+        </div>
+      </aside>
     </section>
 
-    <section id="experience"><h3>Experience</h3>
-      @for (e of d.experience; track e.role + e.period) {
-        <article class="card"><div class="row"><h4>{{ e.role }} · {{ e.company }}</h4><small>{{ e.period }}</small></div>
-          <ul>@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul></article> }
+    <!-- EXPERIENCE -->
+    <section class="block" id="experience">
+      <div class="sec-head reveal"><span class="eyebrow">Career</span><h2>Experience</h2></div>
+      <div class="timeline">
+        @for (e of d.experience; track e.role + e.period) {
+          <article class="card hover tl-item reveal">
+            <div class="row">
+              <div><h3>{{ e.role }}</h3><div class="company">{{ e.company }}</div></div>
+              <span class="period">{{ e.period }}</span>
+            </div>
+            <ul class="ticks">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul>
+          </article>
+        }
+      </div>
     </section>
 
-    <section id="projects"><h3>Projects</h3><div class="grid">
-      @for (p of d.projects; track p.title) {
-        <article class="card"><h4>{{ p.title }}</h4><p>{{ p.summary }}</p>
-          <div class="chips">@for (s of p.stack; track s) { <span>{{ s }}</span> }</div>
-          @if (p.liveUrl) { <a class="link" [href]="p.liveUrl" target="_blank" rel="noopener">Live demo →</a> }</article> }</div>
+    <!-- PROJECTS -->
+    <section class="block" id="projects">
+      <div class="sec-head reveal"><span class="eyebrow">Selected work</span><h2>Projects</h2></div>
+      <div class="grid">
+        @for (p of d.projects; track p.title; let i = $index) {
+          <article class="card hover project reveal">
+            <span class="num">{{ (i + 1).toString().padStart(2, '0') }}</span>
+            <h3>{{ p.title }}</h3>
+            <p>{{ p.summary }}</p>
+            <div class="chips">@for (s of p.stack; track s) { <span>{{ s }}</span> }</div>
+            @if (p.liveUrl || p.repoUrl) {
+              <div class="links">
+                @if (p.liveUrl) { <a class="link" [href]="p.liveUrl" target="_blank" rel="noopener">Live demo <app-icon name="external" /></a> }
+                @if (p.repoUrl) { <a class="link" [href]="p.repoUrl" target="_blank" rel="noopener"><app-icon name="github" /> Source</a> }
+              </div>
+            }
+          </article>
+        }
+      </div>
     </section>
 
-    <section id="skills"><h3>Skills</h3><div class="grid">
-      @for (g of d.skills; track g.category) {
-        <article class="card"><h4>{{ g.category }}</h4><div class="chips">@for (s of g.skills; track s) { <span>{{ s }}</span> }</div></article> }</div>
+    <!-- SKILLS -->
+    <section class="block" id="skills">
+      <div class="sec-head reveal"><span class="eyebrow">Toolkit</span><h2>Skills</h2></div>
+      <div class="grid">
+        @for (g of d.skills; track g.category) {
+          <article class="card hover skill-card reveal">
+            <h3><app-icon name="award" />{{ g.category }}</h3>
+            <div class="chips">@for (s of g.skills; track s) { <span>{{ s }}</span> }</div>
+          </article>
+        }
+      </div>
     </section>
 
-    <section id="contact"><h3>Contact</h3>
-      <form class="card form" (ngSubmit)="submit()" #f="ngForm">
-        <input name="name" [(ngModel)]="msg.name" placeholder="Your name" required maxlength="100">
-        <input name="email" type="email" [(ngModel)]="msg.email" placeholder="Email" required>
-        <textarea name="message" [(ngModel)]="msg.message" rows="5" placeholder="Message" required maxlength="2000"></textarea>
-        <button class="btn" [disabled]="f.invalid || sending()">{{ sending() ? 'Sending…' : 'Send message' }}</button>
-        @if (status()) { <p class="status">{{ status() }}</p> }
-      </form>
-      <p class="muted">Or email <a [href]="'mailto:' + d.profile?.email">{{ d.profile?.email }}</a></p>
+    <!-- CONTACT -->
+    <section class="block" id="contact">
+      <div class="sec-head reveal"><span class="eyebrow">Contact</span><h2>Let's build something great</h2></div>
+      <div class="contact">
+        <div class="card reveal">
+          <h3>Get in touch</h3>
+          <p class="muted" style="margin:.5rem 0 0">Have a project or opportunity in mind? I'd love to hear about it.</p>
+          <div class="info-list">
+            @if (d.profile?.email) { <a [href]="'mailto:' + d.profile?.email"><span class="ico"><app-icon name="mail" /></span>{{ d.profile?.email }}</a> }
+            @if (d.profile?.location) { <div><span class="ico"><app-icon name="pin" /></span>{{ d.profile?.location }}</div> }
+            @if (d.profile?.linkedIn) { <a [href]="d.profile?.linkedIn" target="_blank" rel="noopener"><span class="ico"><app-icon name="linkedin" /></span>LinkedIn</a> }
+            @if (d.profile?.gitHub) { <a [href]="d.profile?.gitHub" target="_blank" rel="noopener"><span class="ico"><app-icon name="github" /></span>GitHub</a> }
+          </div>
+        </div>
+        <form class="card form reveal" (ngSubmit)="submit()" #f="ngForm">
+          <label>Your name<input name="name" [(ngModel)]="msg.name" placeholder="Jane Doe" required maxlength="100"></label>
+          <label>Email<input name="email" type="email" [(ngModel)]="msg.email" placeholder="jane@company.com" required></label>
+          <label>Message<textarea name="message" [(ngModel)]="msg.message" rows="5" placeholder="Tell me about your project…" required maxlength="2000"></textarea></label>
+          <button class="btn" [disabled]="f.invalid || sending()"><app-icon name="send" />{{ sending() ? 'Sending…' : 'Send message' }}</button>
+          @if (status()) { <p [class]="ok() ? 'status' : 'err'">{{ status() }}</p> }
+        </form>
+      </div>
     </section>
   </main>
-  <footer>© {{ year }} {{ d.profile?.name }}</footer> }`,
+
+  <footer class="site">
+    <div class="gold-rule" style="margin-bottom:2rem"></div>
+    <div class="wrap">
+      <span>© {{ year }} {{ d.profile?.name }}. All rights reserved.</span>
+      <a href="#about" class="link">Back to top ↑</a>
+    </div>
+  </footer>
+  }`,
 })
 export class HomeComponent {
   private svc = inject(ApiService);
-  data = signal<Portfolio | null>(null); error = signal(false); dark = signal(true);
-  sending = signal(false); status = signal(''); year = new Date().getFullYear();
+  theme = inject(ThemeService);
+  data = signal<Portfolio | null>(null); error = signal(false);
+  menu = signal(false); sending = signal(false); status = signal(''); ok = signal(false);
+  year = new Date().getFullYear();
   msg = { name: '', email: '', message: '' };
+
+  firstName = computed(() => this.data()?.profile?.name?.split(' ')?.[0] ?? 'Portfolio');
+  initials = computed(() => {
+    const n = (this.data()?.profile?.name ?? 'P').split(/\s+/).filter(Boolean);
+    return ((n[0]?.[0] ?? 'P') + (n.length > 1 ? n[n.length - 1][0] : '')).toUpperCase();
+  });
+  skillCount = computed(() => (this.data()?.skills ?? []).reduce((n, g) => n + g.skills.length, 0));
+
   constructor() {
-    const saved = localStorage.getItem('theme'); if (saved) this.dark.set(saved === 'dark'); this.apply();
     this.svc.load().subscribe({ next: d => this.data.set(d), error: () => this.error.set(true) });
   }
-  toggle() { this.dark.update(v => !v); localStorage.setItem('theme', this.dark() ? 'dark' : 'light'); this.apply(); }
-  private apply() { document.documentElement.dataset['theme'] = this.dark() ? 'dark' : 'light'; }
+
   submit() {
     this.sending.set(true); this.status.set('');
     this.svc.send(this.msg).subscribe({
-      next: () => { this.status.set('Thanks! Your message was sent.'); this.msg = { name: '', email: '', message: '' }; this.sending.set(false); },
-      error: e => { this.status.set(e.error?.error ?? 'Something went wrong.'); this.sending.set(false); } });
+      next: () => { this.ok.set(true); this.status.set('Thanks! Your message was sent.'); this.msg = { name: '', email: '', message: '' }; this.sending.set(false); },
+      error: e => { this.ok.set(false); this.status.set(e.error?.error ?? 'Something went wrong.'); this.sending.set(false); } });
   }
 }
