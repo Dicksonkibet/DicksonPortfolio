@@ -1,8 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Portfolio.Domain;
 namespace Portfolio.Application;
+
 public interface IRepository<T> where T : BaseEntity { Task<IReadOnlyList<T>> ListAsync(CancellationToken ct = default); Task AddAsync(T e, CancellationToken ct = default); Task<T?> GetByIdAsync(int id, CancellationToken ct = default); Task UpdateAsync(T e, CancellationToken ct = default); Task DeleteAsync(T e, CancellationToken ct = default); }
-public record ProfileDto(string Name, string Title, string Summary, string Email, string Location, string LinkedIn, string GitHub);
+public record ProfileDto(string Name, string Title, string Summary, string Email, string Location, string LinkedIn, string GitHub, string Photo);
 public record ProjectDto(string Title, string Summary, string[] Stack, string? LiveUrl, string? RepoUrl);
 public record SkillGroupDto(string Category, string[] Skills);
 public record ExperienceDto(string Role, string Company, string Period, string[] Highlights);
@@ -17,7 +18,7 @@ public class PortfolioService(IRepository<Profile> profiles, IRepository<Project
     {
         var p = (await profiles.ListAsync(ct)).FirstOrDefault();
         return new PortfolioDto(
-            p is null ? null : new ProfileDto(p.Name, p.Title, p.Summary, p.Email, p.Location, p.LinkedIn, p.GitHub),
+            p is null ? null : new ProfileDto(p.Name, p.Title, p.Summary, p.Email, p.Location, p.LinkedIn, p.GitHub, p.Photo),
             (await projects.ListAsync(ct)).OrderBy(x => x.SortOrder).Select(x => new ProjectDto(x.Title, x.Summary, Split(x.Stack, ','), x.LiveUrl, x.RepoUrl)).ToList(),
             (await skills.ListAsync(ct)).GroupBy(x => x.Category).Select(g => new SkillGroupDto(g.Key, g.Select(s => s.Name).ToArray())).ToList(),
             (await exp.ListAsync(ct)).OrderBy(x => x.SortOrder).Select(x => new ExperienceDto(x.Role, x.Company, x.Period, Split(x.Highlights, '|'))).ToList());
