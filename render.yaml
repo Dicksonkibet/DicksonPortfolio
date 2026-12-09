@@ -1,0 +1,25 @@
+# Render Blueprint — New + > Blueprint, point at this repo.
+services:
+  - type: web
+    name: portfolio-api
+    runtime: docker
+    dockerContext: ./api
+    dockerfilePath: ./api/Dockerfile
+    plan: starter            # persistent disks need a paid plan; "free" works but the DB resets on every deploy
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: portfolio-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: Jwt__Key
+        generateValue: true  # random 32+ char secret
+      - key: Admin__Email
+        sync: false          # you'll be prompted in the dashboard
+      - key: Admin__Password
+        sync: false
+      - key: Cors__Origins__0
+        sync: false          # e.g. https://your-frontend.onrender.com
+      - key: Swagger
+        value: "false"

@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.git
+**/.gitignore
+**/appsettings.Development.json
+Dockerfile
+.dockerignore
