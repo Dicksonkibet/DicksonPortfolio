@@ -1,1 +1,38 @@
-/* You can add global styles to this file, and also import other style files */
+:root{--bg:#0b0f1a;--card:#131a2b;--text:#e7ecf5;--muted:#93a0b8;--a:#6ee7b7;--b:#60a5fa;--line:#222c44}
+[data-theme=light]{--bg:#f7f9fc;--card:#fff;--text:#0f172a;--muted:#5b6780;--a:#059669;--b:#2563eb;--line:#e2e8f0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:inherit;text-decoration:none}.wrap{max-width:960px;margin:auto;padding:0 1.25rem}
+.nav{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:.9rem 1.5rem;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:5}
+.nav span{color:var(--a)}.nav nav{display:flex;gap:1.1rem;align-items:center;font-size:.9rem;color:var(--muted)}.nav a:hover{color:var(--text)}
+.nav button{background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:.2rem .5rem;cursor:pointer}
+.hero{padding:6rem 0 3rem}.tag{color:var(--a);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
+h1{font-size:clamp(2.2rem,6vw,3.8rem);margin:.2rem 0;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-weight:500;color:var(--muted);font-size:1.15rem}.lead{max-width:640px}
+.cta{display:flex;gap:.8rem;margin-top:1.5rem}
+.btn{background:linear-gradient(90deg,var(--a),var(--b));color:#06121f;border:0;padding:.7rem 1.3rem;border-radius:10px;font-weight:600;cursor:pointer}
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--line)}.btn:disabled{opacity:.5}
+section{padding:2.5rem 0}h3{font-size:1.5rem;margin:0 0 1.2rem}h4{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem;margin-bottom:1rem;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-2px);border-color:var(--a)}
+.row{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}small,.muted{color:var(--muted)}
+ul{margin:.6rem 0 0;padding-left:1.1rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}.grid .card{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.7rem 0}.chips span{font-size:.75rem;padding:.2rem .6rem;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.link{color:var(--a);font-weight:600;font-size:.9rem}
+.form{display:grid;gap:.8rem}input,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.7rem;font:inherit}
+.status,.err{color:var(--a)}footer{text-align:center;color:var(--muted);padding:2rem;border-top:1px solid var(--line);margin-top:2rem}
+@media(max-width:640px){.nav nav a{display:none}}
+/* ---- admin ---- */
+.center{min-height:100vh;display:grid;place-items:center;padding:1rem}.login{width:100%;max-width:380px}
+.admin{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.admin aside{display:flex;flex-direction:column;gap:.5rem;padding:1.2rem;border-right:1px solid var(--line);background:var(--card)}
+.admin aside span{color:var(--a)}.admin nav{display:flex;flex-direction:column;gap:.2rem;margin:1rem 0;flex:1}
+.admin nav a{padding:.5rem .7rem;border-radius:8px;color:var(--muted)}.admin nav a.on,.admin nav a:hover{background:var(--bg);color:var(--text)}
+.content{padding:2rem;max-width:960px;width:100%}
+.tablewrap{overflow-x:auto;margin-bottom:1.5rem}table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);vertical-align:top;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+th{color:var(--muted);text-transform:capitalize;font-weight:600}
+.actions{white-space:nowrap}.actions button{background:none;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:.2rem .6rem;cursor:pointer;margin-right:.3rem}
+.actions .danger{color:#f87171}label{display:grid;gap:.3rem;font-size:.85rem;color:var(--muted)}
+@media(max-width:760px){.admin{grid-template-columns:1fr}.admin aside{flex-direction:row;flex-wrap:wrap;align-items:center}.admin nav{flex-direction:row;margin:0}}
