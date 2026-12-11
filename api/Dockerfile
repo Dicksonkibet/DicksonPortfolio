@@ -22,11 +22,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 WORKDIR /app
 COPY --from=build /out .
 
-# SQLite database lives in /data. On Render, mount a persistent disk at /data
-# so the database survives redeploys. (Runs as root so the mounted disk is writable.)
-RUN mkdir -p /data
-ENV ConnectionStrings__Default="Data Source=/data/portfolio.db" \
-    ASPNETCORE_ENVIRONMENT=Production \
+# The database is PostgreSQL (set ConnectionStrings__Default or DATABASE_URL), so the container is stateless.
+ENV ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_RUNNING_IN_CONTAINER=true \
     DOTNET_gcServer=0
 

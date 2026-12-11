@@ -4,17 +4,21 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ThemeService } from '../../core/theme.service';
 import { IconComponent } from '../../shared/icon.component';
+import { errMsg } from '../../core/models';
+import { ApiService } from '../../core/api.service';
+import { SeoService } from '../../core/seo.service';
+import { ToastService } from '../../core/toast.service';
 
 @Component({
   selector: 'app-login', standalone: true, imports: [FormsModule, RouterLink, IconComponent],
   template: `
   <div class="auth">
     <section class="auth-art">
-      <div class="brand" style="position:relative;z-index:1"><span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span> Admin</span></div>
+      <div class="brand" style="position:relative;z-index:1"><span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span></span></div>
       <div style="position:relative;z-index:1">
-        <span class="eyebrow">Secure workspace</span>
-        <h1>Manage your portfolio with <span class="gradient-text">confidence</span>.</h1>
-        <p>Update projects, experience and skills, and read messages from visitors — all in one place.</p>
+        <span class="eyebrow">Your workspace</span>
+        <h1>Your portfolio, <span class="gradient-text">your link</span>.</h1>
+        <p>Update your projects, experience and skills, and read messages from visitors — all in one place.</p>
       </div>
       <div class="auth-points">
         <div><span class="ico"><app-icon name="shield" /></span>Protected with token-based authentication</div>
@@ -30,7 +34,7 @@ import { IconComponent } from '../../shared/icon.component';
           <button type="button" class="icon-btn" (click)="theme.toggle()" aria-label="Toggle theme"><app-icon [name]="theme.dark() ? 'sun' : 'moon'" /></button>
         </div>
         <div style="margin:1.4rem 0 .4rem"><h2>Welcome back</h2><p class="muted" style="margin:.4rem 0 0">Sign in to continue to your dashboard.</p></div>
-        <label>Email<input name="email" type="email" [(ngModel)]="email" placeholder="admin@example.com" required autocomplete="username"></label>
+        <label>Email<input name="email" type="email" [(ngModel)]="email" placeholder="you@example.com" required autocomplete="username"></label>
         <label>Password
           <span class="pw">
             <input name="password" [type]="show() ? 'text' : 'password'" [(ngModel)]="password" placeholder="••••••••" required autocomplete="current-password">
@@ -39,18 +43,22 @@ import { IconComponent } from '../../shared/icon.component';
         </label>
         <button class="btn" [disabled]="f.invalid || busy()">{{ busy() ? 'Signing in…' : 'Sign in' }} @if (!busy()) { <app-icon name="arrow" /> }</button>
         @if (error()) { <p class="err">{{ error() }}</p> }
+        @if (support()) { <p class="muted" style="margin:0;text-align:center;font-size:.85rem">Need help? <a class="link" [href]="'mailto:' + support()">{{ support() }}</a></p> }
+        <p class="muted" style="margin:0;text-align:center">New here? <a routerLink="/register" class="link">Create your portfolio</a></p>
       </form>
     </section>
   </div>`,
 })
 export class LoginComponent {
-  private auth = inject(AuthService); private router = inject(Router);
+  private auth = inject(AuthService); private router = inject(Router); private notify = inject(ToastService);
   theme = inject(ThemeService);
+  support = signal('');
+  constructor() { inject(SeoService).private(); inject(ApiService).site().subscribe({ next: s => this.support.set(s.supportEmail), error: () => {} }); }
   email = ''; password = ''; busy = signal(false); error = signal(''); show = signal(false);
   go() {
     this.busy.set(true); this.error.set('');
     this.auth.login(this.email, this.password).subscribe({
-      next: () => this.router.navigate(['/admin']),
-      error: () => { this.error.set('Invalid credentials or API unreachable.'); this.busy.set(false); } });
+      next: r => { this.notify.success('Welcome back', r.user.username); this.router.navigate(['/admin']); },
+      error: e => { this.error.set(errMsg(e, 'Could not sign in.')); this.busy.set(false); } });
   }
 }

@@ -1,0 +1,12 @@
+# dependencies and build output
+node_modules/
+dist/
+.angular/
+**/bin/
+**/obj/
+# local files
+api/Portfolio.Api/uploads/
+*.db
+*.user
+.vs/
+.env

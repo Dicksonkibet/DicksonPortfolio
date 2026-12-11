@@ -1,4 +1,5 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
-export const authGuard: CanActivateFn = () => inject(AuthService).loggedIn() || inject(Router).createUrlTree(['/admin/login']);
+export const authGuard: CanActivateFn = () => inject(AuthService).loggedIn() || inject(Router).createUrlTree(['/login']);
+export const superAdminGuard: CanActivateFn = () => inject(AuthService).isSuperAdmin() || inject(Router).createUrlTree(['/admin']);

@@ -1,25 +1,36 @@
 # Render Blueprint — New + > Blueprint, point at this repo.
+# Creates a PostgreSQL database and the API, and wires the connection string between them.
+databases:
+  - name: portfolio-db
+    plan: basic-256mb        # check the current plan names in the Render dashboard; the free Postgres tier expires after 30 days
+    databaseName: portfolio
+    user: portfolio
+
 services:
   - type: web
     name: portfolio-api
     runtime: docker
     dockerContext: ./api
     dockerfilePath: ./api/Dockerfile
-    plan: starter            # persistent disks need a paid plan; "free" works but the DB resets on every deploy
+    plan: free               # no disk needed any more - all data lives in Postgres
     healthCheckPath: /health
     autoDeploy: true
-    disk:
-      name: portfolio-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
+      - key: ConnectionStrings__Default
+        fromDatabase:
+          name: portfolio-db
+          property: connectionString
       - key: Jwt__Key
         generateValue: true  # random 32+ char secret
-      - key: Admin__Email
+      - key: Admin__Email    # the superadmin account, created on first start if none exists
         sync: false          # you'll be prompted in the dashboard
       - key: Admin__Password
         sync: false
+      - key: Admin__Username # public page of the superadmin: /u/<username>
+        value: dickson
       - key: Cors__Origins__0
         sync: false          # e.g. https://your-frontend.onrender.com
+      - key: Registration__Open
+        value: "true"        # set to "false" to close sign-ups
       - key: Swagger
         value: "false"

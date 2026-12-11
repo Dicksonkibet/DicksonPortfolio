@@ -3,9 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Row } from '../../core/models';
+import { Row, errMsg } from '../../core/models';
 import { IconComponent } from '../../shared/icon.component';
-import { imageToDataUrl } from '../../shared/image-utils';
+import { ToastService } from '../../core/toast.service';
+import { imageToBlob } from '../../shared/image-utils';
 import { Resource } from './resources';
 
 @Component({
@@ -15,7 +16,7 @@ import { Resource } from './resources';
   template: `
     <div class="topbar rise">
       <div><h1>{{ res().title }}</h1><p>{{ res().subtitle }} · {{ rows().length }} item{{ rows().length === 1 ? '' : 's' }}</p></div>
-      @if (!res().readOnly) { <button class="btn" (click)="add()"><app-icon name="plus" />Add new</button> }
+      @if (!res().readOnly && !(res().single && rows().length)) { <button class="btn" (click)="add()"><app-icon name="plus" />Add new</button> }
     </div>
 
     <div class="card tablewrap rise" style="--d:.08s">
@@ -31,7 +32,7 @@ import { Resource } from './resources';
           @for (r of rows(); track r.id) {
             <tr>
               @for (c of res().columns; track c) {
-                <td [class.msg]="c === 'message'">
+                <td [class.msg]="c === 'message'" [attr.data-label]="label(c)">
                   @if (c === 'photo') {
                     @if (r[c]) { <img class="avatar" [src]="r[c]" alt=""> } @else { <span class="avatar empty"><app-icon name="user" /></span> }
                   }
@@ -40,9 +41,9 @@ import { Resource } from './resources';
                 </td>
               }
               @if (!res().readOnly) {
-                <td class="actions">
+                <td class="actions" data-label="">
                   <button type="button" class="icon-btn" (click)="edit(r)" aria-label="Edit"><app-icon name="edit" /></button>
-                  <button type="button" class="icon-btn danger" (click)="del(r)" [disabled]="saving()" aria-label="Delete"><app-icon name="trash" /></button>
+                  @if (!res().single) { <button type="button" class="icon-btn danger" (click)="del(r)" [disabled]="saving()" aria-label="Delete"><app-icon name="trash" /></button> }
                 </td>
               }
             </tr>
@@ -52,10 +53,6 @@ import { Resource } from './resources';
         </tbody>
       </table>
     </div>
-
-    @if (msg()) {
-      <p class="toast status" [class.err]="isError()"><app-icon [name]="isError() ? 'alert' : 'check'" />{{ msg() }}</p>
-    }
 
     @if (open() && !res().readOnly) {
       <div class="backdrop" (click)="reset()"></div>
@@ -74,10 +71,10 @@ import { Resource } from './resources';
                 @else { <span class="avatar xl empty"><app-icon name="user" /></span> }
                 <div class="uploader-actions">
                   <label class="btn ghost sm" style="cursor:pointer">
-                    <app-icon name="plus" />{{ preview()[f.key] ? 'Change photo' : 'Upload photo' }}
-                    <input type="file" accept="image/*" hidden (change)="pickImage(f.key, $event)" [disabled]="saving()">
+                    <app-icon name="plus" />{{ uploading() ? 'Uploading…' : preview()[f.key] ? 'Change photo' : 'Upload photo' }}
+                    <input type="file" accept="image/*" hidden (change)="pickImage(f.key, $event)" [disabled]="saving() || uploading()">
                   </label>
-                  @if (preview()[f.key]) { <button type="button" class="btn ghost sm" (click)="clearImage(f.key)"><app-icon name="trash" />Remove</button> }
+                  @if (preview()[f.key] && !uploading()) { <button type="button" class="btn ghost sm" (click)="clearImage(f.key)"><app-icon name="trash" />Remove</button> }
                 </div>
               </div>
             </div>
@@ -104,13 +101,13 @@ import { Resource } from './resources';
 export class ResourcePageComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly notify = inject(ToastService);
 
   res = signal<Resource>({ path: '', title: '', columns: [], fields: [] });
   rows = signal<Row[]>([]);
   editing = signal<Row | null>(null);
-  msg = signal(''); isError = signal(false);
+  uploading = signal(false);
   saving = signal(false); loading = signal(false); open = signal(false);
-  private timer?: ReturnType<typeof setTimeout>;
 
   form: Row = { id: 0 };
   preview = signal<Record<string, string>>({});
@@ -118,7 +115,6 @@ export class ResourcePageComponent {
   constructor() {
     this.route.data.subscribe(data => {
       this.res.set(data as unknown as Resource);
-      this.msg.set('');
       this.reset();
       this.rows.set([]);
       this.load();
@@ -129,7 +125,7 @@ export class ResourcePageComponent {
     this.loading.set(true);
     this.api.list(this.res().path).pipe(finalize(() => this.loading.set(false))).subscribe({
       next: rows => this.rows.set(rows),
-      error: () => this.toast('Failed to load data.', true)
+      error: e => this.toast(errMsg(e, 'Failed to load data.'), true)
     });
   }
 
@@ -150,28 +146,39 @@ export class ResourcePageComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    try { this.form[key] = await imageToDataUrl(file); this.syncPreview(); }
-    catch (e) { this.toast((e as Error).message || 'Could not read that image.', true); }
+    let blob: Blob;
+    try { blob = await imageToBlob(file); }
+    catch (e) { this.toast((e as Error).message || 'Could not read that image.', true); return; }
+    // The photo is uploaded straight away; the server stores the file in the configured storage and keeps only its link.
+    this.uploading.set(true);
+    this.api.uploadPhoto(blob).pipe(finalize(() => this.uploading.set(false))).subscribe({
+      next: r => { this.form[key] = r.url; this.syncPreview(); this.notify.success('Photo updated', 'Your new photo is live on your page.'); this.load(); },
+      error: e => this.toast(errMsg(e, 'Photo upload failed.'), true)
+    });
   }
 
-  clearImage(key: string): void { this.form[key] = ''; this.syncPreview(); }
+  clearImage(key: string): void {
+    this.api.deletePhoto().subscribe({
+      next: () => { this.form[key] = ''; this.syncPreview(); this.notify.success('Photo removed'); this.load(); },
+      error: e => this.toast(errMsg(e, 'Could not remove the photo.'), true)
+    });
+  }
 
   save(): void {
     if (this.saving()) return;
     const path = this.res().path;
     const current = this.editing();
     this.saving.set(true);
-    this.msg.set('');
 
     const req = current ? this.api.update(path, current.id, this.form) : this.api.create(path, this.form);
     (req as any).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => this.onSaved(),
-      error: () => this.toast('Save failed — check the values.', true)
+      error: (e: unknown) => this.toast(errMsg(e, 'Save failed — check the values.'), true)
     });
   }
 
   private onSaved(): void {
-    this.toast('Saved successfully.');
+    this.notify.success(this.editing() ? 'Changes saved' : 'Added successfully', 'Your public page is up to date.');
     this.reset();
     this.load();
   }
@@ -181,20 +188,16 @@ export class ResourcePageComponent {
     if (!confirm('Delete this item?')) return;
 
     this.saving.set(true);
-    this.msg.set('');
     this.api.remove(this.res().path, row.id)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () => { this.toast('Deleted successfully.'); this.load(); },
-        error: () => this.toast('Delete failed.', true)
+        next: () => { this.notify.success('Deleted', 'The item was removed from your portfolio.'); this.load(); },
+        error: e => this.toast(errMsg(e, 'Delete failed.'), true)
       });
   }
 
   private toast(text: string, error = false): void {
-    clearTimeout(this.timer);
-    this.isError.set(error);
-    this.msg.set(text);
-    this.timer = setTimeout(() => this.msg.set(''), 4000);
+    if (error) this.notify.error('Something went wrong', text); else this.notify.success(text);
   }
 
   label(c: string): string { return c.replace(/([A-Z])/g, ' $1'); }

@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of, catchError } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Row } from '../../core/models';
+import { Account, Row } from '../../core/models';
+import { AuthService } from '../../core/auth.service';
 import { IconComponent } from '../../shared/icon.component';
 import { RESOURCES } from './resources';
 
@@ -11,8 +12,14 @@ import { RESOURCES } from './resources';
   template: `
   <div class="topbar rise">
     <div><h1>Dashboard</h1><p>A quick overview of everything on your portfolio.</p></div>
-    <a routerLink="/" class="btn ghost sm"><app-icon name="external" />Preview site</a>
+    <a [routerLink]="['/u', auth.user()?.username]" class="btn ghost sm"><app-icon name="external" />Preview my page</a>
   </div>
+
+  @if (acc(); as a) {
+    @if (!a.canEdit) { <p class="err" style="margin-bottom:1rem">Your account is read-only right now, so you can't change content. Contact the administrator.</p> }
+    @if (!a.isPublished) { <p class="err" style="margin-bottom:1rem">Your public page is hidden by the administrator.</p> }
+    <p class="muted" style="margin:0 0 1rem;font-size:.85rem">Plan limits: {{ a.projects }}/{{ a.maxProjects }} projects · {{ a.skills }}/{{ a.maxSkills }} skills · {{ a.experience }}/{{ a.maxExperience }} experience entries</p>
+  }
 
   <div class="stat-grid">
     @for (r of resources; track r.path; let i = $index) {
@@ -39,11 +46,14 @@ import { RESOURCES } from './resources';
 })
 export class DashboardComponent {
   private api = inject(ApiService);
+  auth = inject(AuthService);
+  acc = signal<Account | null>(null);
   resources = RESOURCES;
   counts = signal<Partial<Record<string, number>>>({});
   latest = signal<Row[]>([]);
 
   constructor() {
+    this.api.account().subscribe({ next: a => this.acc.set(a), error: () => {} });
     const calls = Object.fromEntries(RESOURCES.map(r => [r.path, this.api.list(r.path).pipe(catchError(() => of<Row[]>([])))]));
     forkJoin(calls).subscribe(res => {
       this.counts.set(Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v.length])));

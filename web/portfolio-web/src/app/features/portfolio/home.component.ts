@@ -1,23 +1,26 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
-import { Portfolio } from '../../core/models';
+import { Portfolio, errMsg } from '../../core/models';
 import { ThemeService } from '../../core/theme.service';
+import { SeoService } from '../../core/seo.service';
+import { ToastService } from '../../core/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 
 @Component({
-  selector: 'app-home', standalone: true, imports: [FormsModule, IconComponent],
+  selector: 'app-home', standalone: true, imports: [FormsModule, RouterLink, IconComponent],
   template: `
   <header class="nav">
     <div class="wrap nav-in">
-      <a class="brand" href="#about" (click)="menu.set(false)">
+      <a class="brand" [routerLink]="[]" fragment="about" (click)="menu.set(false)">
         <span class="mono">@if (photo()) { <img [src]="photo()" alt=""> } @else { {{ initials() }} }</span>
         <span>{{ firstName() }}<span class="gradient-text">.</span></span>
       </a>
       <nav class="nav-links" [class.open]="menu()" (click)="menu.set(false)">
-        <a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a>
-        <a href="#skills">Skills</a><a href="#contact">Contact</a>
-        <a class="btn sm" href="#contact">Hire me</a>
+        <a [routerLink]="[]" fragment="about">About</a><a [routerLink]="[]" fragment="experience">Experience</a><a [routerLink]="[]" fragment="projects">Projects</a>
+        <a [routerLink]="[]" fragment="skills">Skills</a><a [routerLink]="[]" fragment="contact">Contact</a>
+        <a class="btn sm" [routerLink]="[]" fragment="contact">Hire me</a>
       </nav>
       <div style="display:flex;gap:.5rem">
         <button class="icon-btn" (click)="theme.toggle()" aria-label="Toggle theme"><app-icon [name]="theme.dark() ? 'sun' : 'moon'" /></button>
@@ -26,10 +29,16 @@ import { IconComponent } from '../../shared/icon.component';
     </div>
   </header>
 
-  @if (error()) {
+  @if (error() === 'notfound') {
     <div class="wrap notice card">
-      <h3>Couldn't reach the API</h3>
-      <p class="muted">Start it with <code>dotnet run --project Portfolio.Api</code> and refresh.</p>
+      <h3>Portfolio not found</h3>
+      <p class="muted">This page doesn't exist or isn't public.</p>
+      <a class="btn" routerLink="/">Back to home</a>
+    </div>
+  } @else if (error()) {
+    <div class="wrap notice card">
+      <h3>Couldn't reach the server</h3>
+      <p class="muted">Please check your connection and try again in a moment.</p>
     </div>
   } @else if (!data()) {
     <main class="wrap" style="padding-top:5rem">
@@ -49,8 +58,8 @@ import { IconComponent } from '../../shared/icon.component';
         <p class="role rise" style="--d:.16s">{{ d.profile?.title }}</p>
         <p class="lead rise" style="--d:.24s">{{ d.profile?.summary }}</p>
         <div class="cta rise" style="--d:.32s">
-          <a class="btn" href="#contact">Get in touch <app-icon name="arrow" /></a>
-          <a class="btn ghost" href="#projects">View my work</a>
+          <a class="btn" [routerLink]="[]" fragment="contact">Get in touch <app-icon name="arrow" /></a>
+          <a class="btn ghost" [routerLink]="[]" fragment="projects">View my work</a>
           @if (d.profile?.gitHub) { <a class="icon-btn" [href]="d.profile?.gitHub" target="_blank" rel="noopener" aria-label="GitHub"><app-icon name="github" /></a> }
           @if (d.profile?.linkedIn) { <a class="icon-btn" [href]="d.profile?.linkedIn" target="_blank" rel="noopener" aria-label="LinkedIn"><app-icon name="linkedin" /></a> }
         </div>
@@ -148,7 +157,6 @@ import { IconComponent } from '../../shared/icon.component';
           <label>Email<input name="email" type="email" [(ngModel)]="msg.email" placeholder="jane@company.com" required></label>
           <label>Message<textarea name="message" [(ngModel)]="msg.message" rows="5" placeholder="Tell me about your project…" required maxlength="2000"></textarea></label>
           <button class="btn" [disabled]="f.invalid || sending()"><app-icon name="send" />{{ sending() ? 'Sending…' : 'Send message' }}</button>
-          @if (status()) { <p [class]="ok() ? 'status' : 'err'">{{ status() }}</p> }
         </form>
       </div>
     </section>
@@ -158,7 +166,7 @@ import { IconComponent } from '../../shared/icon.component';
     <div class="gold-rule" style="margin-bottom:2rem"></div>
     <div class="wrap">
       <span>© {{ year }} {{ d.profile?.name }}. All rights reserved.</span>
-      <a href="#about" class="link">Back to top ↑</a>
+      <span><a routerLink="/register" class="link">Create your own portfolio</a> · <a [routerLink]="[]" fragment="about" class="link">Back to top ↑</a></span>
     </div>
   </footer>
   }`,
@@ -166,8 +174,10 @@ import { IconComponent } from '../../shared/icon.component';
 export class HomeComponent {
   private svc = inject(ApiService);
   theme = inject(ThemeService);
-  data = signal<Portfolio | null>(null); error = signal(false);
-  menu = signal(false); sending = signal(false); status = signal(''); ok = signal(false);
+  data = signal<Portfolio | null>(null); error = signal<'' | 'notfound' | 'network'>('');
+  private notify = inject(ToastService);
+  private route = inject(ActivatedRoute); private seo = inject(SeoService); private username = '';
+  menu = signal(false); sending = signal(false);
   year = new Date().getFullYear();
   msg = { name: '', email: '', message: '' };
 
@@ -180,13 +190,23 @@ export class HomeComponent {
   skillCount = computed(() => (this.data()?.skills ?? []).reduce((n, g) => n + g.skills.length, 0));
 
   constructor() {
-    this.svc.load().subscribe({ next: d => this.data.set(d), error: () => this.error.set(true) });
+    this.route.paramMap.subscribe(p => {
+      this.username = p.get('username') ?? ''; this.data.set(null); this.error.set('');
+      this.svc.load(this.username).subscribe({
+        next: d => {
+          this.data.set(d);
+          const p = d.profile, name = p?.name ?? 'Portfolio';
+          const about = (p?.summary ?? '').replace(/\s+/g, ' ').slice(0, 155);
+          this.seo.set({ title: `${name}${p?.title ? ' – ' + p.title : ''} | DevKen Portfolio`, description: about || `${name}'s professional portfolio: projects, skills and experience.`, path: `/u/${this.username}` });
+        },
+        error: e => { this.error.set(e.status === 404 ? 'notfound' : 'network'); this.seo.set({ title: 'Portfolio not found | DevKen Portfolio', description: 'This portfolio does not exist or is not public.', path: `/u/${this.username}`, index: false }); } });
+    });
   }
 
   submit() {
-    this.sending.set(true); this.status.set('');
-    this.svc.send(this.msg).subscribe({
-      next: () => { this.ok.set(true); this.status.set('Thanks! Your message was sent.'); this.msg = { name: '', email: '', message: '' }; this.sending.set(false); },
-      error: e => { this.ok.set(false); this.status.set(e.error?.error ?? 'Something went wrong.'); this.sending.set(false); } });
+    this.sending.set(true);
+    this.svc.send(this.username, this.msg).subscribe({
+      next: () => { this.notify.success('Message sent', 'Thanks! They will get back to you soon.'); this.msg = { name: '', email: '', message: '' }; this.sending.set(false); },
+      error: e => { this.notify.error('Message not sent', errMsg(e, 'Something went wrong. Please try again.')); this.sending.set(false); } });
   }
 }
