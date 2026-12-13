@@ -32,18 +32,25 @@ import { IconComponent } from '../../shared/icon.component';
           <button type="button" class="icon-btn" (click)="theme.toggle()" aria-label="Toggle theme"><app-icon [name]="theme.dark() ? 'sun' : 'moon'" /></button>
         </div>
         <div style="margin:1.2rem 0 .2rem"><h2>Create your account</h2><p class="muted" style="margin:.4rem 0 0">It takes less than a minute.</p></div>
-        <label>Full name<input name="name" [(ngModel)]="name" placeholder="Jane Doe" required maxlength="100" autocomplete="name"></label>
+        <label>Full name<input name="name" [(ngModel)]="name" required maxlength="100" autocomplete="name"></label>
         <label>Username <small>(your page: /u/{{ username || 'your-name' }})</small>
-          <input name="username" [(ngModel)]="username" (ngModelChange)="username = clean($event)" placeholder="jane-doe" required minlength="3" maxlength="30" autocomplete="username">
+          <input name="username" [(ngModel)]="username" (ngModelChange)="username = clean($event)" required minlength="3" maxlength="30" autocomplete="username">
         </label>
-        <label>Email<input name="email" type="email" [(ngModel)]="email" placeholder="you@example.com" required autocomplete="email"></label>
+        <label>Email<input name="email" type="email" [(ngModel)]="email" required autocomplete="email"></label>
         <label>Password <small>(at least 8 characters)</small>
           <span class="pw">
             <input name="password" [type]="show() ? 'text' : 'password'" [(ngModel)]="password" required minlength="8" maxlength="128" autocomplete="new-password">
             <button type="button" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Hide password' : 'Show password'"><app-icon [name]="show() ? 'eyeoff' : 'eye'" /></button>
           </span>
         </label>
-        <button class="btn" [disabled]="f.invalid || busy()">{{ busy() ? 'Creating…' : 'Create account' }} @if (!busy()) { <app-icon name="arrow" /> }</button>
+        <label>Confirm password
+          <span class="pw">
+            <input name="confirmPassword" [type]="showConfirm() ? 'text' : 'password'" [(ngModel)]="confirmPassword" required maxlength="128" autocomplete="new-password">
+            <button type="button" (click)="showConfirm.set(!showConfirm())" [attr.aria-label]="showConfirm() ? 'Hide password' : 'Show password'"><app-icon [name]="showConfirm() ? 'eyeoff' : 'eye'" /></button>
+          </span>
+        </label>
+        @if (confirmPassword && password !== confirmPassword) { <p class="err" style="margin:0">The two passwords do not match.</p> }
+        <button class="btn" [disabled]="f.invalid || busy() || password !== confirmPassword">{{ busy() ? 'Creating…' : 'Create account' }} @if (!busy()) { <app-icon name="arrow" /> }</button>
         @if (error()) { <p class="err">{{ error() }}</p> }
         <p class="muted" style="margin:0;text-align:center">Already have an account? <a routerLink="/login" class="link">Sign in</a></p>
       </form>
@@ -54,9 +61,10 @@ export class RegisterComponent {
   private auth = inject(AuthService); private router = inject(Router); private notify = inject(ToastService);
   theme = inject(ThemeService);
   constructor() { inject(SeoService).set({ title: 'Create your free portfolio | DevKen Portfolio', description: 'Sign up free and build a professional portfolio page in minutes.', path: '/register' }); }
-  name = ''; username = ''; email = ''; password = ''; busy = signal(false); error = signal(''); show = signal(false);
+  name = ''; username = ''; email = ''; password = ''; confirmPassword = ''; busy = signal(false); error = signal(''); show = signal(false); showConfirm = signal(false);
   clean(v: string) { return (v ?? '').toLowerCase().replace(/[^a-z0-9-]/g, ''); }
   go() {
+    if (this.password !== this.confirmPassword) { this.error.set('The two passwords do not match.'); return; }
     this.busy.set(true); this.error.set('');
     this.auth.register({ name: this.name, username: this.username, email: this.email, password: this.password }).subscribe({
       next: r => {
