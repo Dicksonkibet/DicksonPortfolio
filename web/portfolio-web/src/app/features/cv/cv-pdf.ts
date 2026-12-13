@@ -7,12 +7,23 @@ export interface CvOptions {
   accent: string;
   includePhoto: boolean;
   includePhone: boolean;
+  includeSummary: boolean;
+  includeExperience: boolean;
+  includeEducation: boolean;
+  includeSkills: boolean;
   includeProjects: boolean;
+  /** tighter spacing and smaller type, to help a CV fit on fewer pages */
+  compact: boolean;
 }
 export const CV_ACCENTS = [
-  { name: 'Emerald', hex: '#0f9d77' }, { name: 'Indigo', hex: '#4f46e5' }, { name: 'Navy', hex: '#1e3a8a' }, { name: 'Slate', hex: '#334155' }, { name: 'Crimson', hex: '#be123c' },
+  { name: 'Emerald', hex: '#0f9d77' }, { name: 'Indigo', hex: '#4f46e5' }, { name: 'Navy', hex: '#1e3a8a' },
+  { name: 'Slate', hex: '#334155' }, { name: 'Crimson', hex: '#be123c' },
 ];
-export const DEFAULT_CV_OPTIONS: CvOptions = { template: 'modern', accent: '#0f9d77', includePhoto: false, includePhone: true, includeProjects: true };
+export const DEFAULT_CV_OPTIONS: CvOptions = {
+  template: 'modern', accent: '#0f9d77',
+  includePhoto: false, includePhone: true, includeSummary: true, includeExperience: true,
+  includeEducation: true, includeSkills: true, includeProjects: true, compact: false,
+};
 
 const GREY = '#5b6470', INK = '#111827', RULE = '#d7dce2';
 const PAGE_W = 595.28 - 80;              // A4 width minus the 40pt side margins
@@ -28,7 +39,10 @@ export function buildCvDefinition(d: Portfolio, o: CvOptions, photoDataUrl?: str
   const name = clean(p?.name) || 'Your Name';
   const modern = o.template === 'modern';
   const accent = modern ? o.accent : INK;
-  const headline = [clean(p?.title) || clean(p?.profession)].filter(Boolean)[0] ?? '';
+  const headline = clean(p?.title) || clean(p?.profession);
+  const k = o.compact ? 0.78 : 1;                    // spacing multiplier
+  const base = o.compact ? 9 : 9.5;                  // body font size
+  const showPhoto = !!photoDataUrl && o.includePhoto;
 
   // ---- contact lines ----
   const contacts: { text: string; link?: string }[] = [];
@@ -38,23 +52,24 @@ export function buildCvDefinition(d: Portfolio, o: CvOptions, photoDataUrl?: str
   if (has(p?.website)) contacts.push({ text: host(p!.website), link: clean(p!.website) });
   if (has(p?.linkedIn)) contacts.push({ text: host(p!.linkedIn), link: clean(p!.linkedIn) });
   if (has(p?.gitHub)) contacts.push({ text: host(p!.gitHub), link: clean(p!.gitHub) });
-  const contactRun = (c: { text: string; link?: string }) => c.link ? { text: c.text, link: c.link, color: modern ? accent : INK, decoration: 'underline' } : { text: c.text };
+  const linkStyle = { color: modern ? accent : INK, decoration: 'underline' };
+  const contactRun = (c: { text: string; link?: string }) => c.link ? { text: c.text, link: c.link, ...linkStyle } : { text: c.text };
 
   // ---- header ----
   const header: any[] = [];
   if (modern) {
     const nameBlock = { stack: [
-      { text: name, fontSize: 25, bold: true, color: accent, lineHeight: 1.05 },
-      ...(headline ? [{ text: headline, fontSize: 11.5, color: INK, margin: [0, 4, 0, 0] }] : []),
+      { text: name, fontSize: 26, bold: true, color: accent, lineHeight: 1.05 },
+      ...(headline ? [{ text: headline, fontSize: 12, color: INK, margin: [0, 4, 0, 0] }] : []),
       ...(has(p?.availability) ? [{ text: clean(p!.availability), fontSize: 9, color: GREY, margin: [0, 3, 0, 0] }] : []),
     ] };
     const contactBlock = { stack: contacts.map(c => ({ ...contactRun(c), fontSize: 9, alignment: 'right', margin: [0, 0, 0, 2] })), width: 'auto' };
     const cols: any[] = [];
-    if (photoDataUrl && o.includePhoto) cols.push({ image: photoDataUrl, width: 66, height: 66, margin: [0, 0, 14, 0] });
+    if (showPhoto) cols.push({ image: photoDataUrl, width: 66, height: 66, margin: [0, 0, 14, 0] });
     cols.push({ ...nameBlock, width: '*' }, contactBlock);
-    header.push({ columns: cols, columnGap: 10 }, { canvas: [{ type: 'rect', x: 0, y: 0, w: PAGE_W, h: 2.5, color: accent }], margin: [0, 12, 0, 4] });
+    header.push({ columns: cols, columnGap: 10 }, { canvas: [{ type: 'rect', x: 0, y: 0, w: PAGE_W, h: 2.5, color: accent }], margin: [0, 12 * k, 0, 2] });
   } else {
-    if (photoDataUrl && o.includePhoto) header.push({ image: photoDataUrl, width: 60, height: 60, alignment: 'center', margin: [0, 0, 0, 6] });
+    if (showPhoto) header.push({ image: photoDataUrl, width: 60, height: 60, alignment: 'center', margin: [0, 0, 0, 6] });
     header.push({ text: name.toUpperCase(), fontSize: 22, bold: true, alignment: 'center', characterSpacing: 1.5 });
     if (headline) header.push({ text: headline, fontSize: 11, alignment: 'center', color: GREY, margin: [0, 3, 0, 0] });
     if (contacts.length) {
@@ -62,47 +77,56 @@ export function buildCvDefinition(d: Portfolio, o: CvOptions, photoDataUrl?: str
       contacts.forEach((c, i) => { if (i) parts.push({ text: '   |   ', color: GREY }); parts.push(contactRun(c)); });
       header.push({ text: parts, fontSize: 9, alignment: 'center', margin: [0, 6, 0, 0] });
     }
-    header.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: 1, lineColor: INK }], margin: [0, 10, 0, 2] });
+    header.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: 1, lineColor: INK }], margin: [0, 10 * k, 0, 0] });
   }
 
   // ---- building blocks ----
   const section = (title: string) => [
-    { text: title.toUpperCase(), fontSize: 10, bold: true, color: accent, characterSpacing: 1.2, margin: [0, 14, 0, 3], pageBreak: undefined, keepWithNext: true } as any,
-    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: modern ? 0.7 : 0.9, lineColor: modern ? RULE : INK }], margin: [0, 0, 0, 7], keepWithNext: true } as any,
+    { text: title.toUpperCase(), fontSize: 10, bold: true, color: accent, characterSpacing: 1.2, margin: [0, 14 * k, 0, 3], keepWithNext: true } as any,
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: modern ? 0.7 : 0.9, lineColor: modern ? RULE : INK }], margin: [0, 0, 0, 7 * k], keepWithNext: true } as any,
   ];
-  const bullets = (items: string[]) => items.length ? { ul: items.map(t => ({ text: clean(t), margin: [0, 0, 0, 1.5] })), margin: [8, 3, 0, 0], markerColor: accent } : null;
-  const entry = (left: string, right: string, sub: string, items: string[], extra?: any[]) => ({
-    unbreakable: true, margin: [0, 0, 0, 9],
-    stack: [
-      { columns: [{ text: left, bold: true, fontSize: 10.5, width: '*' }, { text: right, color: GREY, fontSize: 9, alignment: 'right', width: 'auto' }] },
-      ...(sub ? [{ text: sub, color: GREY, fontSize: 9.5, margin: [0, 1, 0, 0] }] : []),
-      ...(bullets(items) ? [bullets(items)] : []),
-      ...(extra ?? []),
-    ],
-  });
+  const bullets = (items: string[]) => {
+    const list = (items ?? []).map(clean).filter(Boolean);
+    return list.length ? { ul: list.map(t => ({ text: t, margin: [0, 0, 0, 1.5] })), margin: [8, 3, 0, 0], markerColor: accent } : null;
+  };
+  const entry = (left: string, right: string, sub: any[], items: string[]) => {
+    const b = bullets(items);
+    return {
+      unbreakable: true, margin: [0, 0, 0, 9 * k],
+      stack: [
+        { columns: [{ text: left, bold: true, fontSize: base + 1, width: '*' }, { text: right, color: GREY, fontSize: 9, alignment: 'right', width: 'auto' }] },
+        ...(sub.length ? [{ text: sub, fontSize: base, margin: [0, 1, 0, 0] }] : []),
+        ...(b ? [b] : []),
+      ],
+    };
+  };
+  /** "Company  ·  Type  ·  Location" with the first part emphasised */
+  const subline = (first: string, ...rest: string[]) => {
+    const runs: any[] = [];
+    if (first) runs.push({ text: first, color: INK, italics: true });
+    rest.filter(Boolean).forEach(r => { if (runs.length) runs.push({ text: '  ·  ', color: GREY }); runs.push({ text: r, color: GREY }); });
+    return runs;
+  };
 
   const body: any[] = [];
 
-  if (has(p?.summary)) body.push(...section('Profile'), { text: clean(p!.summary), alignment: 'left', margin: [0, 0, 0, 2] });
+  if (o.includeSummary && has(p?.summary)) body.push(...section('Profile'), { text: clean(p!.summary), alignment: 'left', margin: [0, 0, 0, 2] });
 
-  if (d.experience.length) {
+  if (o.includeExperience && d.experience.length) {
     body.push(...section('Experience'));
-    for (const e of d.experience) {
-      const sub = [clean(e.company), clean(e.employmentType), clean(e.location)].filter(Boolean).join('  ·  ');
-      body.push(entry(clean(e.role), clean(e.period), sub, e.highlights));
-    }
+    for (const e of d.experience) body.push(entry(clean(e.role), clean(e.period), subline(clean(e.company), clean(e.employmentType), clean(e.location)), e.highlights));
   }
 
-  if (d.education.length) {
+  if (o.includeEducation && d.education.length) {
     body.push(...section('Education'));
-    for (const e of d.education) body.push(entry(clean(e.qualification), clean(e.period), clean(e.institution), e.details));
+    for (const e of d.education) body.push(entry(clean(e.qualification), clean(e.period), subline(clean(e.institution)), e.details));
   }
 
   const groups = d.skills.filter(g => g.skills.length);
-  if (groups.length) {
+  if (o.includeSkills && groups.length) {
     body.push(...section('Skills'));
     for (const g of groups) {
-      body.push({ margin: [0, 0, 0, 3], text: [
+      body.push({ margin: [0, 0, 0, 3 * k], text: [
         { text: clean(g.category) + ':  ', bold: true },
         { text: g.skills.map(s => clean(s.name)).filter(Boolean).join('  ·  ') },
       ] });
@@ -113,13 +137,13 @@ export function buildCvDefinition(d: Portfolio, o: CvOptions, photoDataUrl?: str
     body.push(...section('Selected projects'));
     for (const pr of d.projects.slice(0, MAX_PROJECTS)) {
       const links: any[] = [];
-      if (has(pr.liveUrl)) links.push({ text: host(pr.liveUrl!), link: clean(pr.liveUrl), color: modern ? accent : INK, decoration: 'underline' });
-      if (has(pr.repoUrl)) { if (links.length) links.push({ text: '   ' }); links.push({ text: host(pr.repoUrl!), link: clean(pr.repoUrl), color: modern ? accent : INK, decoration: 'underline' }); }
+      if (has(pr.liveUrl)) links.push({ text: host(pr.liveUrl!), link: clean(pr.liveUrl), ...linkStyle });
+      if (has(pr.repoUrl)) { if (links.length) links.push({ text: '   ' }); links.push({ text: host(pr.repoUrl!), link: clean(pr.repoUrl), ...linkStyle }); }
       const sub = [clean(pr.category), pr.stack.map(clean).filter(Boolean).join(', ')].filter(Boolean).join('  ·  ');
       body.push({
-        unbreakable: true, margin: [0, 0, 0, 9],
+        unbreakable: true, margin: [0, 0, 0, 9 * k],
         stack: [
-          { text: clean(pr.title), bold: true, fontSize: 10.5 },
+          { text: clean(pr.title), bold: true, fontSize: base + 1 },
           ...(sub ? [{ text: sub, color: GREY, fontSize: 9, margin: [0, 1, 0, 0] }] : []),
           ...(has(pr.summary) ? [{ text: clean(pr.summary), margin: [0, 2, 0, 0] }] : []),
           ...(links.length ? [{ text: links, fontSize: 9, margin: [0, 2, 0, 0] }] : []),
@@ -131,7 +155,7 @@ export function buildCvDefinition(d: Portfolio, o: CvOptions, photoDataUrl?: str
   return {
     pageSize: 'A4', pageMargins: [40, 42, 40, 46],
     info: { title: `${name} - CV`, author: name, subject: 'Curriculum Vitae' },
-    defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.28, color: INK },
+    defaultStyle: { font: 'Roboto', fontSize: base, lineHeight: 1.28, color: INK },
     content: [...header, ...body],
     footer: (page: number, pages: number) => pages > 1 ? { text: `${name}  ·  ${page} / ${pages}`, alignment: 'center', fontSize: 8, color: GREY, margin: [0, 18, 0, 0] } : null,
   };
