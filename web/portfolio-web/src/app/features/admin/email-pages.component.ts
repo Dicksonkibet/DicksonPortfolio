@@ -11,8 +11,8 @@ import { IconComponent } from '../../shared/icon.component';
 /*
  * Shared Bootstrap layout used by every screen below:
  *   .min-vh-100 + d-flex + align-items-center + justify-content-center
- *   centers the card both vertically and horizontally.
- *   The card is capped at 440px and shrinks on small screens.
+ *   centers the content both vertically and horizontally (no card).
+ *   The content column is capped at 440px and shrinks on small screens.
  */
 
 @Component({
@@ -21,8 +21,7 @@ import { IconComponent } from '../../shared/icon.component';
   imports: [RouterLink, IconComponent],
   template: `
     <div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-      <div class="card border-0 shadow w-100" style="max-width: 440px">
-        <div class="card-body p-4 p-md-5 text-center d-grid gap-3">
+      <div class="w-100 text-center d-grid gap-3" style="max-width: 440px">
           <a routerLink="/" class="brand d-flex align-items-center justify-content-center gap-2 text-decoration-none fw-bold fs-5">
             <span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span></span>
           </a>
@@ -39,7 +38,6 @@ import { IconComponent } from '../../shared/icon.component';
             Nothing after a minute? Check your spam folder, or make sure the address is right.
           </p>
           <a routerLink="/login" class="link-primary">Back to sign in</a>
-        </div>
       </div>
     </div>
   `,
@@ -82,8 +80,7 @@ export class CheckEmailComponent implements OnDestroy {
   imports: [RouterLink, FormsModule, IconComponent],
   template: `
     <div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-      <div class="card border-0 shadow w-100" style="max-width: 440px">
-        <div class="card-body p-4 p-md-5 text-center d-grid gap-3">
+      <div class="w-100 text-center d-grid gap-3" style="max-width: 440px">
           <a routerLink="/" class="brand d-flex align-items-center justify-content-center gap-2 text-decoration-none fw-bold fs-5">
             <span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span></span>
           </a>
@@ -119,7 +116,6 @@ export class CheckEmailComponent implements OnDestroy {
             </button>
             <a routerLink="/login" class="link-primary">Back to sign in</a>
           }
-        </div>
       </div>
     </div>
   `,
@@ -172,8 +168,7 @@ export class VerifyEmailComponent {
   imports: [RouterLink, FormsModule, IconComponent],
   template: `
     <div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-      <div class="card border-0 shadow w-100" style="max-width: 440px">
-        <div class="card-body p-4 p-md-5 text-center d-grid gap-3">
+      <div class="w-100 text-center d-grid gap-3" style="max-width: 440px">
           <a routerLink="/" class="brand d-flex align-items-center justify-content-center gap-2 text-decoration-none fw-bold fs-5">
             <span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span></span>
           </a>
@@ -215,7 +210,6 @@ export class VerifyEmailComponent {
             </p>
             <a routerLink="/login" class="btn btn-outline-secondary">Back to sign in</a>
           }
-        </div>
       </div>
     </div>
   `,
@@ -248,8 +242,7 @@ export class ForgotPasswordComponent {
   imports: [RouterLink, FormsModule, IconComponent],
   template: `
     <div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
-      <div class="card border-0 shadow w-100" style="max-width: 440px">
-        <div class="card-body p-4 p-md-5 text-center d-grid gap-3">
+      <div class="w-100 text-center d-grid gap-3" style="max-width: 440px">
           <a routerLink="/" class="brand d-flex align-items-center justify-content-center gap-2 text-decoration-none fw-bold fs-5">
             <span class="mono">P</span><span>Portfolio<span class="gradient-text">.</span></span>
           </a>
@@ -308,7 +301,6 @@ export class ForgotPasswordComponent {
               </div>
             }
           </form>
-        </div>
       </div>
     </div>
   `,
