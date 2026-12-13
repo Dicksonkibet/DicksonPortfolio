@@ -26,6 +26,7 @@
             "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
+            "allowedCommonJsDependencies": ["pdfmake"],
             "inlineStyleLanguage": "scss",
             "assets": [
               {
